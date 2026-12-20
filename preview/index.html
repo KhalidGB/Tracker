@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#20165f">
+  <title>طقس القاهرة — معاينة</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+      background: radial-gradient(ellipse at 20% 15%, #243b78 0, transparent 42%), #10152c;
+      color: #fff;
+    }
+    main { width: min(100%, 560px); }
+    .top { display: flex; justify-content: space-between; align-items: center; margin: 0 4px 16px; }
+    .eyebrow { color: #b7c8e9; font-size: 13px; letter-spacing: .02em; }
+    h1 { font-size: 21px; margin: 3px 0 0; }
+    .controls { display: flex; gap: 7px; direction: ltr; }
+    button { font: inherit; cursor: pointer; color: white; border: 1px solid #ffffff35; background: #ffffff12; border-radius: 12px; padding: 9px 12px; }
+    button:hover { background: #ffffff25; }
+    button[aria-pressed="true"] { background: #ffffff2c; border-color: #ffffff75; }
+    .card {
+      position: relative; isolation: isolate; overflow: hidden; min-height: 275px; padding: 28px;
+      border: 1px solid #ffffff25; border-radius: 30px;
+      background: linear-gradient(135deg, #402b91 0%, #1875a4 53%, #1fa68d 100%);
+      box-shadow: 0 24px 70px #03081785;
+      transition: min-height .2s ease, padding .2s ease;
+    }
+    .orb { z-index: -1; position: absolute; border-radius: 50%; background: #ffffff12; }
+    .orb.one { width: 230px; height: 230px; top: -100px; left: -55px; }
+    .orb.two { width: 145px; height: 145px; bottom: -78px; right: -45px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .city { font-size: 20px; font-weight: 700; }
+    .updated { color: #ffffffb5; font-size: 12px; margin-top: 5px; }
+    .condition-icon { font-size: 37px; filter: drop-shadow(0 4px 10px #11264c55); }
+    .current { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 15px; }
+    .temperature { font-size: clamp(66px, 17vw, 94px); line-height: 1; font-weight: 650; letter-spacing: -5px; }
+    .condition { font-size: 16px; color: #ffffffdf; margin-top: 8px; }
+    .detail { display: flex; gap: 10px; align-items: center; color: #ffffffed; }
+    .divider { width: 1px; height: 22px; background: #ffffff55; }
+    .detail b { font-weight: 650; }
+    .status { min-height: 21px; font-size: 13px; color: #ffffffcf; margin-top: 16px; }
+    .medium .card { min-height: 225px; padding: 24px 32px; }
+    .medium .current { margin: 7px 0 8px; }
+    .medium .temperature { font-size: 76px; }
+    .medium .condition-icon { font-size: 48px; }
+    .foot { color: #aebbd6; font-size: 12px; margin: 14px 4px 0; line-height: 1.7; }
+    @media (max-width: 420px) { body { padding: 15px; } .card { padding: 23px; } .detail { gap: 7px; font-size: 13px; } }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <div class="top">
+      <div><div class="eyebrow">معاينة تفاعلية</div><h1>ودجت طقس القاهرة</h1></div>
+      <div class="controls" aria-label="حجم المعاينة">
+        <button type="button" id="small" aria-pressed="true">صغير</button>
+        <button type="button" id="medium" aria-pressed="false">متوسط</button>
+      </div>
+    </div>
+    <section class="card" aria-label="طقس القاهرة الآن">
+      <span class="orb one"></span><span class="orb two"></span>
+      <div class="card-head">
+        <div><div class="city">القاهرة</div><div class="updated" id="updated">جارٍ تحميل الطقس…</div></div>
+        <div class="condition-icon" id="icon" aria-hidden="true">🌤️</div>
+      </div>
+      <div class="current">
+        <div><div class="temperature"><span id="temperature">--</span><span>°</span></div><div class="condition" id="condition">لحظة واحدة</div></div>
+        <button type="button" id="refresh" aria-label="تحديث الطقس">تحديث ↻</button>
+      </div>
+      <div class="detail"><span>العظمى <b id="high">--°</b></span><span class="divider"></span><span>الصغرى <b id="low">--°</b></span></div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+    </section>
+    <p class="foot">بيانات مباشرة من Open-Meteo · القاهرة · تُحدّث تلقائياً كل 30 دقيقة<br>دي معاينة ويب للتصميم؛ الودجت الأصلي يحتاج تشغيله من مشروع iOS في Xcode.</p>
+  </main>
+  <script>
+    const labels = [
+      [[0,0], 'مشمس', '☀️'], [[1,2], 'غائم جزئياً', '🌤️'], [[3,3], 'غائم', '☁️'],
+      [[45,48], 'شبورة', '🌫️'], [[51,57], 'رذاذ', '🌦️'], [[61,67], 'أمطار', '🌧️'],
+      [[71,77], 'ثلج', '❄️'], [[80,82], 'زخات مطر', '🌧️'], [[85,86], 'زخات ثلج', '🌨️'], [[95,99], 'عواصف رعدية', '⛈️']
+    ];
+    const getWeather = code => labels.find(([[from, to]]) => code >= from && code <= to)?.slice(1) || ['طقس القاهرة', '🌤️'];
+    const $ = id => document.getElementById(id);
+    const app = $('app');
+    $('small').addEventListener('click', () => setSize(false));
+    $('medium').addEventListener('click', () => setSize(true));
+    $('refresh').addEventListener('click', loadWeather);
+    function setSize(isMedium) {
+      app.classList.toggle('medium', isMedium);
+      $('small').setAttribute('aria-pressed', String(!isMedium));
+      $('medium').setAttribute('aria-pressed', String(isMedium));
+    }
+    async function loadWeather() {
+      $('status').textContent = 'بنحدّث البيانات…';
+      $('refresh').disabled = true;
+      const url = new URL('https://api.open-meteo.com/v1/forecast');
+      url.search = new URLSearchParams({ latitude: '30.0444', longitude: '31.2357', current: 'temperature_2m,weather_code', daily: 'temperature_2m_max,temperature_2m_min', forecast_days: '1', timezone: 'Africa/Cairo' });
+      try {
+        const response = await fetch(url, { cache: 'no-store' });
+        if (!response.ok) throw new Error('weather request failed');
+        const data = await response.json();
+        if (!data.current || !data.daily?.temperature_2m_max?.length || !data.daily?.temperature_2m_min?.length) throw new Error('weather data unavailable');
+        const [title, emoji] = getWeather(data.current.weather_code);
+        $('temperature').textContent = Math.round(data.current.temperature_2m);
+        $('high').textContent = `${Math.round(data.daily.temperature_2m_max[0])}°`;
+        $('low').textContent = `${Math.round(data.daily.temperature_2m_min[0])}°`;
+        $('condition').textContent = title;
+        $('icon').textContent = emoji;
+        $('updated').textContent = `آخر تحديث ${new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date())}`;
+        $('status').textContent = '';
+      } catch {
+        $('condition').textContent = 'الطقس مش متاح دلوقتي';
+        $('status').textContent = 'راجع اتصال الإنترنت وحاول تاني.';
+      } finally {
+        $('refresh').disabled = false;
+      }
+    }
+    loadWeather();
+    setInterval(loadWeather, 30 * 60 * 1000);
+  </script>
+</body>
+</html>
