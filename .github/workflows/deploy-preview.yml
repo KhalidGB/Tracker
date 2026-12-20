@@ -28,10 +28,15 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Prepare sites
+        run: |
+          mkdir -p _site
+          cp -R preview/. _site/
+          cp -R studio _site/studio
       - name: Upload preview
         uses: actions/upload-pages-artifact@v3
         with:
-          path: preview
+          path: _site
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
